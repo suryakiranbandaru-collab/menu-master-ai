@@ -1,10 +1,11 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { LayoutGrid, Settings, Sparkles, BarChart3, LogOut, Plug, Moon, Sun } from "lucide-react";
+import { LayoutGrid, Settings, Sparkles, BarChart3, LogOut, Plug, Moon, Sun, History } from "lucide-react";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useAuth } from "@/contexts/AuthContext";
 
 const nav = [
   { to: "/dashboard", icon: LayoutGrid, label: "Menu" },
+  { to: "/dashboard/sync-logs", icon: History, label: "Sync Logs" },
   { to: "/dashboard/integrations", icon: Plug, label: "Integrations" },
   { to: "/dashboard/insights", icon: BarChart3, label: "Insights" },
   { to: "/dashboard/ai", icon: Sparkles, label: "AI Assistant" },
