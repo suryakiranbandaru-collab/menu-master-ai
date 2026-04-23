@@ -1,6 +1,6 @@
 /**
  * Generic data access layer over Supabase.
- * All functions enforce row ownership via RLS — no need to filter by user_id client-side.
+ * RLS enforces row ownership — no need to filter by user_id client-side.
  */
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
@@ -12,16 +12,11 @@ type Insert<T extends TableName> = Database["public"]["Tables"][T]["Insert"];
 type Update<T extends TableName> = Database["public"]["Tables"][T]["Update"];
 
 export type ListOptions = {
-  /** Equality filters — { available: true, category: 'Mains' } */
   filters?: Record<string, unknown>;
-  /** Column to order by */
   orderBy?: string;
-  /** Ascending? defaults to true */
   ascending?: boolean;
-  /** Pagination — page is 1-indexed */
   page?: number;
   pageSize?: number;
-  /** Free-text search column + query (uses ilike) */
   search?: { column: string; query: string };
 };
 
@@ -29,11 +24,16 @@ const log = (scope: string, ...args: unknown[]) =>
   // eslint-disable-next-line no-console
   console.debug(`[db:${scope}]`, ...args);
 
+// We intentionally type-erase the table name on the supabase call sites to keep
+// this layer generic. RLS + zod (in callers) provide safety. Row types are kept
+// strict for consumers.
+const tbl = (name: TableName) => supabase.from(name as never) as unknown as ReturnType<typeof supabase.from>;
+
 export async function getAll<T extends TableName>(
   table: T,
   opts: ListOptions = {},
 ): Promise<Row<T>[]> {
-  let query = supabase.from(table).select("*");
+  let query = tbl(table).select("*");
   if (opts.filters) {
     for (const [k, v] of Object.entries(opts.filters)) {
       if (v !== undefined && v !== null) query = query.eq(k, v as never);
@@ -54,31 +54,31 @@ export async function getAll<T extends TableName>(
     log(table, "getAll error", error);
     throw error;
   }
-  return (data ?? []) as Row<T>[];
+  return (data ?? []) as unknown as Row<T>[];
 }
 
 export async function getById<T extends TableName>(
   table: T,
   id: string,
 ): Promise<Row<T> | null> {
-  const { data, error } = await supabase.from(table).select("*").eq("id", id).maybeSingle();
+  const { data, error } = await tbl(table).select("*").eq("id", id).maybeSingle();
   if (error) {
     log(table, "getById error", error);
     throw error;
   }
-  return (data ?? null) as Row<T> | null;
+  return (data ?? null) as unknown as Row<T> | null;
 }
 
 export async function createRecord<T extends TableName>(
   table: T,
   values: Insert<T>,
 ): Promise<Row<T>> {
-  const { data, error } = await supabase.from(table).insert(values as never).select().single();
+  const { data, error } = await tbl(table).insert(values as never).select().single();
   if (error) {
     log(table, "create error", error);
     throw error;
   }
-  return data as Row<T>;
+  return data as unknown as Row<T>;
 }
 
 export async function updateRecord<T extends TableName>(
@@ -86,8 +86,7 @@ export async function updateRecord<T extends TableName>(
   id: string,
   patch: Update<T>,
 ): Promise<Row<T>> {
-  const { data, error } = await supabase
-    .from(table)
+  const { data, error } = await tbl(table)
     .update(patch as never)
     .eq("id", id)
     .select()
@@ -96,11 +95,11 @@ export async function updateRecord<T extends TableName>(
     log(table, "update error", error);
     throw error;
   }
-  return data as Row<T>;
+  return data as unknown as Row<T>;
 }
 
 export async function deleteRecord<T extends TableName>(table: T, id: string): Promise<void> {
-  const { error } = await supabase.from(table).delete().eq("id", id);
+  const { error } = await tbl(table).delete().eq("id", id);
   if (error) {
     log(table, "delete error", error);
     throw error;
@@ -111,7 +110,7 @@ export async function countRows<T extends TableName>(
   table: T,
   filters?: Record<string, unknown>,
 ): Promise<number> {
-  let q = supabase.from(table).select("*", { count: "exact", head: true });
+  let q = tbl(table).select("*", { count: "exact", head: true });
   if (filters) {
     for (const [k, v] of Object.entries(filters)) {
       if (v !== undefined && v !== null) q = q.eq(k, v as never);
