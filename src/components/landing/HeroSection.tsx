@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import heroBg from "@/assets/hero-bg.png";
 
 export const HeroSection = () => {
   return (
@@ -46,7 +47,13 @@ export const HeroSection = () => {
 
       {/* Right: Mock Dashboard */}
       <div className="bg-secondary flex items-center justify-center p-6 lg:p-12 relative overflow-hidden min-h-[500px]">
-        <div className="absolute inset-0 grid-bg opacity-50" />
+        <img
+          src={heroBg}
+          alt="AI menu assistant dashboard interface"
+          className="absolute inset-0 w-full h-full object-cover opacity-80"
+        />
+        <div className="absolute inset-0 bg-gradient-to-br from-secondary/40 via-transparent to-secondary/60" />
+        <div className="absolute inset-0 grid-bg opacity-30" />
 
         <div className="relative z-10 w-full max-w-xl bg-background border border-border shadow-elegant p-6 flex flex-col gap-7 animate-fade-up">
           {/* Dashboard Header */}
