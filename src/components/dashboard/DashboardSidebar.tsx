@@ -1,6 +1,7 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { LayoutGrid, Settings, Sparkles, BarChart3, LogOut, Plug, Moon, Sun } from "lucide-react";
 import { useTheme } from "@/contexts/ThemeContext";
+import { useAuth } from "@/contexts/AuthContext";
 
 const nav = [
   { to: "/dashboard", icon: LayoutGrid, label: "Menu" },
@@ -14,6 +15,12 @@ export const DashboardSidebar = () => {
   const { pathname } = useLocation();
   const { theme, toggle } = useTheme();
   const navigate = useNavigate();
+  const { user, signOut } = useAuth();
+  const initial = (user?.email?.[0] ?? "M").toUpperCase();
+  const handleSignOut = async () => {
+    await signOut();
+    navigate("/");
+  };
 
   return (
     <aside className="hidden lg:flex w-60 shrink-0 border-r border-border bg-background flex-col h-screen sticky top-0">
@@ -25,10 +32,10 @@ export const DashboardSidebar = () => {
       <div className="p-3 border-b border-border">
         <div className="font-mono text-[10px] font-bold uppercase tracking-widest text-muted-foreground px-3 mb-2">/ Workspace</div>
         <div className="flex items-center gap-2.5 p-2.5 border border-border bg-secondary">
-          <div className="size-7 bg-foreground text-background flex items-center justify-center text-xs font-extrabold">H</div>
+          <div className="size-7 bg-foreground text-background flex items-center justify-center text-xs font-extrabold">{initial}</div>
           <div className="min-w-0 flex-1">
-            <div className="text-xs font-extrabold truncate">Heritage Kitchen</div>
-            <div className="font-mono text-[10px] text-muted-foreground">Pro · 3 locations</div>
+            <div className="text-xs font-extrabold truncate">{user?.email ?? "Workspace"}</div>
+            <div className="font-mono text-[10px] text-muted-foreground">Lovable Cloud</div>
           </div>
         </div>
       </div>
@@ -67,7 +74,7 @@ export const DashboardSidebar = () => {
           {theme === "light" ? "Dark mode" : "Light mode"}
         </button>
         <button
-          onClick={() => navigate("/")}
+          onClick={handleSignOut}
           className="flex items-center gap-3 px-3 py-2.5 text-sm font-semibold text-steel-800 hover:bg-secondary transition-colors"
         >
           <LogOut className="size-4" />
