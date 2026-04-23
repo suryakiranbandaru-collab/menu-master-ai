@@ -1,26 +1,79 @@
-import { useState, FormEvent } from "react";
+import { useState, FormEvent, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Moon, Sun } from "lucide-react";
+import { z } from "zod";
+import { toast } from "sonner";
 import { useTheme } from "@/contexts/ThemeContext";
-import { Moon, Sun } from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
+
+const signUpSchema = z.object({
+  fullName: z.string().trim().min(1, "Name required").max(80),
+  restaurantName: z.string().trim().min(1, "Restaurant required").max(80),
+  email: z.string().trim().email("Invalid email").max(255),
+  password: z.string().min(6, "Min 6 characters").max(72),
+});
+const signInSchema = z.object({
+  email: z.string().trim().email("Invalid email").max(255),
+  password: z.string().min(1, "Required").max(72),
+});
 
 const Auth = () => {
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [loading, setLoading] = useState(false);
+  const [form, setForm] = useState({ fullName: "", restaurantName: "", email: "", password: "" });
   const navigate = useNavigate();
   const { theme, toggle } = useTheme();
+  const { user, signUp, signIn, signInWithGoogle } = useAuth();
+
+  useEffect(() => {
+    if (user) navigate("/dashboard", { replace: true });
+  }, [user, navigate]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    await new Promise((r) => setTimeout(r, 700));
-    setLoading(false);
-    navigate("/dashboard");
+    try {
+      if (mode === "signup") {
+        const parsed = signUpSchema.safeParse(form);
+        if (!parsed.success) {
+          toast.error(parsed.error.issues[0].message);
+          return;
+        }
+        const { error } = await signUp(parsed.data.email, parsed.data.password, parsed.data.restaurantName);
+        if (error) {
+          toast.error(error.message.includes("already") ? "Account exists. Try signing in." : error.message);
+          return;
+        }
+        toast.success("Account created — check your email to confirm.");
+      } else {
+        const parsed = signInSchema.safeParse(form);
+        if (!parsed.success) {
+          toast.error(parsed.error.issues[0].message);
+          return;
+        }
+        const { error } = await signIn(parsed.data.email, parsed.data.password);
+        if (error) {
+          toast.error(error.message.includes("Invalid") ? "Wrong email or password" : error.message);
+          return;
+        }
+        toast.success("Welcome back");
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGoogle = async () => {
+    setLoading(true);
+    const { error } = await signInWithGoogle();
+    if (error) {
+      toast.error(error.message);
+      setLoading(false);
+    }
   };
 
   return (
     <div className="min-h-dvh grid grid-cols-1 lg:grid-cols-2 bg-background">
-      {/* Left: Form */}
       <div className="flex flex-col p-6 lg:p-12">
         <div className="flex items-center justify-between mb-12">
           <Link to="/" className="flex items-center gap-2.5">
@@ -50,8 +103,7 @@ const Auth = () => {
                 : "Set up your kitchen in under two minutes."}
             </p>
 
-            {/* Mode Toggle */}
-            <div className="grid grid-cols-2 border border-border mb-8 font-mono text-xs font-bold uppercase tracking-widest">
+            <div className="grid grid-cols-2 border border-border mb-6 font-mono text-xs font-bold uppercase tracking-widest">
               <button
                 onClick={() => setMode("login")}
                 className={`py-3 transition-colors ${mode === "login" ? "bg-foreground text-background" : "bg-background hover:bg-secondary"}`}
@@ -66,15 +118,35 @@ const Auth = () => {
               </button>
             </div>
 
+            <button
+              onClick={handleGoogle}
+              disabled={loading}
+              type="button"
+              className="w-full mb-5 border border-border bg-background py-3 text-xs font-bold uppercase tracking-widest hover:bg-secondary transition-colors flex items-center justify-center gap-3 disabled:opacity-60"
+            >
+              <svg className="size-4" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+              Continue with Google
+            </button>
+
+            <div className="flex items-center gap-3 mb-5">
+              <div className="flex-1 h-px bg-border" />
+              <span className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">or</span>
+              <div className="flex-1 h-px bg-border" />
+            </div>
+
             <form onSubmit={handleSubmit} className="flex flex-col gap-5">
               {mode === "signup" && (
                 <>
-                  <Field label="Full Name" type="text" placeholder="Alex Carter" required />
-                  <Field label="Restaurant Name" type="text" placeholder="The Heritage Kitchen" required />
+                  <Field label="Full Name" type="text" placeholder="Alex Carter" required
+                    value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} />
+                  <Field label="Restaurant Name" type="text" placeholder="The Heritage Kitchen" required
+                    value={form.restaurantName} onChange={(e) => setForm({ ...form, restaurantName: e.target.value })} />
                 </>
               )}
-              <Field label="Email" type="email" placeholder="alex@kitchen.co" required />
-              <Field label="Password" type="password" placeholder="••••••••" required minLength={6} />
+              <Field label="Email" type="email" placeholder="alex@kitchen.co" required
+                value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+              <Field label="Password" type="password" placeholder="••••••••" required minLength={6}
+                value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
 
               <button
                 type="submit"
@@ -93,7 +165,6 @@ const Auth = () => {
         </div>
       </div>
 
-      {/* Right: Visual */}
       <div className="hidden lg:flex bg-secondary border-l border-border relative overflow-hidden items-center justify-center p-12">
         <div className="absolute inset-0 grid-bg opacity-50" />
         <div className="relative z-10 max-w-md">
@@ -109,19 +180,6 @@ const Auth = () => {
               <div className="font-extrabold text-sm">Maya Okonkwo</div>
               <div className="text-xs text-muted-foreground">Owner, FORK&CO — 4 locations</div>
             </div>
-          </div>
-
-          <div className="mt-12 grid grid-cols-3 gap-px bg-border border border-border">
-            {[
-              { v: "98.4%", l: "Sync success" },
-              { v: "<2s", l: "Avg push" },
-              { v: "12+", l: "Platforms" },
-            ].map((s) => (
-              <div key={s.l} className="bg-background p-4">
-                <div className="text-2xl font-extrabold tracking-tighter text-tomato">{s.v}</div>
-                <div className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground mt-1">{s.l}</div>
-              </div>
-            ))}
           </div>
         </div>
       </div>
